@@ -704,3 +704,17 @@ modelsBtn.addEventListener('click', () => {
 closeModelsBtn.addEventListener('click', () => {
   modelsModal.hidden = true;
 });
+
+// Profile avatar smooth zoom lightbox
+const avatarBtn = document.querySelector('.bot-avatar');
+const avatarLightbox = document.getElementById('avatarLightbox');
+
+avatarBtn.addEventListener('click', () => {
+  avatarLightbox.hidden = false;
+  requestAnimationFrame(() => avatarLightbox.classList.add('open'));
+});
+
+avatarLightbox.addEventListener('click', () => {
+  avatarLightbox.classList.remove('open');
+  setTimeout(() => { avatarLightbox.hidden = true; }, 250);
+});
