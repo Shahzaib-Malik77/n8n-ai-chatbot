@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Victorian Telegraph — n8n Automaton</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="chat-header">
+      <div class="header-left">
+        <div class="bot-avatar">AI</div>
+        <div>
+          <h1>n8n AI Chatbot</h1>
+          <span class="status-badge" id="statusBadge">Ready</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-secondary" id="modelsBtn" title="Test & Select Models">🧪 Models</button>
+        <button class="btn-secondary" id="newChatBtn" title="Start a new conversation">New Chat</button>
+        <button class="btn-icon" id="settingsBtn" title="Webhook Settings">⚙️</button>
+      </div>
+    </header>
+
+    <main class="chat-messages" id="chatMessages">
+      <div class="message bot-message">
+        <div class="message-content">
+          Good day! I am your n8n AI Automaton. Configure your n8n Webhook URL in ⚙️ <strong>Settings</strong> above to begin.
+        </div>
+      </div>
+    </main>
+
+    <footer class="chat-input-area">
+      <form id="chatForm" class="chat-form">
+        <button
+          type="button"
+          id="modeToggleBtn"
+          class="btn-secondary mode-btn"
+          title="Switch between Chat and Image Generation"
+        >💬 Chat</button>
+        <textarea
+          id="userInput"
+          rows="1"
+          placeholder="Write your message... (Enter to send, Shift+Enter for new line)"
+          required
+        ></textarea>
+        <button type="submit" id="sendBtn" class="btn-primary">Send</button>
+      </form>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h2>n8n Webhook Settings</h2>
+        <button class="btn-icon" id="closeModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <label for="webhookUrlInput">n8n Webhook URL (POST)</label>
+        <input
+          type="url"
+          id="webhookUrlInput"
+          placeholder="http://localhost:5678/webhook/chatbot"
+        />
+        <p class="hint">
+          Import the <strong>AI Web Chatbot</strong> workflow into n8n, publish it, and paste its Production Webhook URL here.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelSettingsBtn">Cancel</button>
+        <button class="btn-primary" id="saveSettingsBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Models Modal -->
+  <div class="modal-overlay" id="modelsModal" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2>Available Models &amp; Test</h2>
+        <button class="btn-icon" id="closeModelsBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modelsList" class="models-list">Loading models...</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

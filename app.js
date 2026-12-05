@@ -1,0 +1,344 @@
+const STORAGE_KEY_URL = 'n8n_chatbot_webhook_url';
+const DEFAULT_WEBHOOK_URL = 'http://localhost:5678/webhook/chatbot';
+const IMAGE_API_BASE = 'https://alarm-pour-impacts-numerous.trycloudflare.com/v1';
+const IMAGE_API_KEY = 'ck_fQ3V3yEgSnMd6iHh3yI4bGce1KUUuBq44C5nA2TjMbw';
+let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1.5';
+let selectedChatModel = localStorage.getItem('n8n_chat_model') || 'gpt-6-luna';
+
+const chatMessages = document.getElementById('chatMessages');
+const chatForm = document.getElementById('chatForm');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const modeToggleBtn = document.getElementById('modeToggleBtn');
+const statusBadge = document.getElementById('statusBadge');
+const newChatBtn = document.getElementById('newChatBtn');
+
+let isImageMode = false;
+
+const settingsModal = document.getElementById('settingsModal');
+const settingsBtn = document.getElementById('settingsBtn');
+const closeModalBtn = document.getElementById('closeModalBtn');
+const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const webhookUrlInput = document.getElementById('webhookUrlInput');
+
+let sessionId = generateSessionId();
+
+function generateSessionId() {
+  return 'sess_' + Math.random().toString(36).slice(2, 11);
+}
+
+function getWebhookUrl() {
+  return localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEBHOOK_URL;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function formatMessage(text) {
+  let formatted = escapeHtml(text);
+  // Code blocks ```...```
+  formatted = formatted.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+  // Inline code `...`
+  formatted = formatted.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Bold **...**
+  formatted = formatted.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // Newlines
+  formatted = formatted.replace(/\n/g, '<br>');
+  return formatted;
+}
+
+function appendMessage(text, role) {
+  const wrapper = document.createElement('div');
+  wrapper.className = `message ${role}-message`;
+
+  const content = document.createElement('div');
+  content.className = 'message-content';
+  content.innerHTML = formatMessage(text);
+
+  wrapper.appendChild(content);
+  chatMessages.appendChild(wrapper);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return wrapper;
+}
+
+function setLoading(isLoading) {
+  sendBtn.disabled = isLoading;
+  userInput.disabled = isLoading;
+  statusBadge.textContent = isLoading ? 'Thinking...' : 'Ready';
+  statusBadge.classList.toggle('thinking', isLoading);
+}
+
+async function sendMessage(message) {
+  appendMessage(message, 'user');
+  setLoading(true);
+
+  const typingEl = appendMessage('Typing...', 'bot');
+
+  try {
+    const response = await fetch(getWebhookUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, sessionId, model: selectedChatModel }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    typingEl.remove();
+
+    if (!response.ok) {
+      const errMsg = data.error || `HTTP ${response.status}: Failed to get response from n8n.`;
+      appendMessage(errMsg, 'bot error');
+      return;
+    }
+
+    const reply = data.reply || data.output || JSON.stringify(data);
+    appendMessage(reply, 'bot');
+  } catch (err) {
+    typingEl.remove();
+    appendMessage(
+      `Connection error: ${err.message}. Please verify that n8n is running and your Webhook URL is correct.`,
+      'bot error'
+    );
+  } finally {
+    setLoading(false);
+    userInput.focus();
+  }
+}
+
+async function generateImage(prompt) {
+  appendMessage(`🎨 Image prompt: ${prompt}`, 'user');
+  setLoading(true);
+
+  const typingEl = appendMessage('Generating image...', 'bot');
+
+  try {
+    const response = await fetch(`${IMAGE_API_BASE}/images/generations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${IMAGE_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: selectedImageModel,
+        prompt,
+        n: 1,
+        size: '1024x1024',
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    typingEl.remove();
+
+    if (!response.ok) {
+      const errMsg = data.error?.message || `HTTP ${response.status}: Image generation failed.`;
+      appendMessage(errMsg, 'bot error');
+      return;
+    }
+
+    const item = data.data?.[0];
+    const imgSrc = item?.url || (item?.b64_json ? `data:image/png;base64,${item.b64_json}` : null);
+
+    if (!imgSrc) {
+      appendMessage('No image URL or data was returned in the response.', 'bot error');
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'message bot-message';
+    const content = document.createElement('div');
+    content.className = 'message-content';
+    content.innerHTML = `
+      <div>Here is your generated image:</div>
+      <img src="${imgSrc}" alt="Generated AI Image" class="generated-image" />
+      <a href="${imgSrc}" download="ai-image.png" target="_blank" class="image-download">⬇ Download Image</a>
+    `;
+    wrapper.appendChild(content);
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  } catch (err) {
+    typingEl.remove();
+    appendMessage(`Image error: ${err.message}`, 'bot error');
+  } finally {
+    setLoading(false);
+    userInput.focus();
+  }
+}
+
+modeToggleBtn.addEventListener('click', () => {
+  isImageMode = !isImageMode;
+  modeToggleBtn.textContent = isImageMode ? '🎨 Image' : '💬 Chat';
+  modeToggleBtn.classList.toggle('image-mode', isImageMode);
+  userInput.placeholder = isImageMode
+    ? 'Describe the image you wish to generate (e.g. A foggy Victorian street at dusk)...'
+    : 'Write your message... (Enter to send, Shift+Enter for new line)';
+  userInput.focus();
+});
+
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = userInput.value.trim();
+  if (!text) return;
+  userInput.value = '';
+  userInput.style.height = 'auto';
+  if (isImageMode) {
+    generateImage(text);
+  } else {
+    sendMessage(text);
+  }
+});
+
+userInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    chatForm.dispatchEvent(new Event('submit'));
+  }
+});
+
+userInput.addEventListener('input', () => {
+  userInput.style.height = 'auto';
+  userInput.style.height = Math.min(userInput.scrollHeight, 140) + 'px';
+});
+
+newChatBtn.addEventListener('click', () => {
+  sessionId = generateSessionId();
+  chatMessages.innerHTML = '';
+  appendMessage('A fresh conversation has begun. How may I assist you?', 'bot');
+});
+
+function openSettings() {
+  webhookUrlInput.value = getWebhookUrl();
+  settingsModal.hidden = false;
+}
+
+function closeSettings() {
+  settingsModal.hidden = true;
+}
+
+settingsBtn.addEventListener('click', openSettings);
+closeModalBtn.addEventListener('click', closeSettings);
+cancelSettingsBtn.addEventListener('click', closeSettings);
+
+saveSettingsBtn.addEventListener('click', () => {
+  const url = webhookUrlInput.value.trim();
+  if (url) {
+    localStorage.setItem(STORAGE_KEY_URL, url);
+  }
+  closeSettings();
+});
+
+// Models modal & live testing
+const modelsModal = document.getElementById('modelsModal');
+const modelsBtn = document.getElementById('modelsBtn');
+const closeModelsBtn = document.getElementById('closeModelsBtn');
+const modelsList = document.getElementById('modelsList');
+
+async function testModel(modelId, statusEl, btnEl) {
+  const isImg = modelId.includes('image');
+  btnEl.disabled = true;
+  btnEl.textContent = '...';
+  statusEl.className = 'model-status';
+  statusEl.textContent = 'Testing...';
+
+  try {
+    const endpoint = isImg ? '/images/generations' : '/chat/completions';
+    const payload = isImg
+      ? { model: modelId, prompt: 'a red dot', n: 1, size: '1024x1024' }
+      : { model: modelId, messages: [{ role: 'user', content: 'hi' }], max_tokens: 5 };
+
+    const res = await fetch(`${IMAGE_API_BASE}${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${IMAGE_API_KEY}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      statusEl.className = 'model-status ok';
+      statusEl.textContent = '✅ Working';
+    } else {
+      statusEl.className = 'model-status fail';
+      statusEl.textContent = `❌ ${data.error?.code || res.status}: ${data.error?.message || 'Failed'}`;
+    }
+  } catch (err) {
+    statusEl.className = 'model-status fail';
+    statusEl.textContent = `❌ ${err.message}`;
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = '▶ Run';
+  }
+}
+
+async function loadModels() {
+  modelsList.innerHTML = 'Loading models...';
+  try {
+    const res = await fetch(`${IMAGE_API_BASE}/models`, {
+      headers: { 'Authorization': `Bearer ${IMAGE_API_KEY}` },
+    });
+    const data = await res.json();
+    const models = data.data || [];
+    if (!models.length) {
+      modelsList.innerHTML = 'No models found.';
+      return;
+    }
+    modelsList.innerHTML = '';
+    models.forEach((m) => {
+      const isImg = m.id.includes('image');
+      const row = document.createElement('div');
+      row.className = 'model-row';
+
+      const info = document.createElement('div');
+      info.className = 'model-info';
+      const isActive = isImg ? m.id === selectedImageModel : m.id === selectedChatModel;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'model-name';
+      nameEl.textContent = `${isImg ? '🎨' : '💬'} ${m.id}${isActive ? ' (Active)' : ''}`;
+      const statusEl = document.createElement('div');
+      statusEl.className = 'model-status';
+      statusEl.textContent = isImg ? 'Image model' : 'Chat model';
+      info.append(nameEl, statusEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'model-actions';
+
+      const runBtn = document.createElement('button');
+      runBtn.className = 'btn-secondary btn-xs';
+      runBtn.textContent = '▶ Run';
+      runBtn.onclick = () => testModel(m.id, statusEl, runBtn);
+      actions.appendChild(runBtn);
+
+      const useBtn = document.createElement('button');
+      useBtn.className = 'btn-primary btn-xs';
+      useBtn.textContent = isActive ? 'Active' : 'Use';
+      useBtn.disabled = isActive;
+      useBtn.onclick = () => {
+        if (isImg) {
+          selectedImageModel = m.id;
+          localStorage.setItem('n8n_image_model', m.id);
+        } else {
+          selectedChatModel = m.id;
+          localStorage.setItem('n8n_chat_model', m.id);
+        }
+        loadModels();
+      };
+      actions.appendChild(useBtn);
+
+      row.append(info, actions);
+      modelsList.appendChild(row);
+    });
+  } catch (err) {
+    modelsList.innerHTML = `Error loading models: ${err.message}`;
+  }
+}
+
+modelsBtn.addEventListener('click', () => {
+  modelsModal.hidden = false;
+  loadModels();
+});
+closeModelsBtn.addEventListener('click', () => {
+  modelsModal.hidden = true;
+});
