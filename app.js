@@ -65,6 +65,27 @@ function appendMessage(text, role) {
   content.className = 'message-content';
   content.innerHTML = formatMessage(text);
 
+  const meta = document.createElement('div');
+  meta.className = 'message-meta';
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const timeSpan = document.createElement('span');
+  timeSpan.textContent = time;
+  meta.appendChild(timeSpan);
+
+  if (role === 'bot' && text !== 'Thinking...' && text !== 'Generating image...') {
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(text);
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+    };
+    meta.appendChild(copyBtn);
+  }
+
+  content.appendChild(meta);
   wrapper.appendChild(content);
   chatMessages.appendChild(wrapper);
   chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -427,6 +448,53 @@ async function loadModels() {
     modelsList.innerHTML = `Error loading models: ${err.message}`;
   }
 }
+
+// Drag & Drop file upload on chat area
+chatMessages.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  chatMessages.classList.add('drag-over');
+});
+
+chatMessages.addEventListener('dragleave', () => {
+  chatMessages.classList.remove('drag-over');
+});
+
+chatMessages.addEventListener('drop', (e) => {
+  e.preventDefault();
+  chatMessages.classList.remove('drag-over');
+  const file = e.dataTransfer?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  if (file.type.startsWith('image/')) {
+    reader.onload = () => {
+      pendingImage = { name: file.name, type: file.type, dataUrl: reader.result };
+      renderAttachments();
+    };
+    reader.readAsDataURL(file);
+  } else {
+    reader.onload = () => {
+      pendingDoc = { name: file.name, type: file.type, text: String(reader.result || '').slice(0, 12000) };
+      renderAttachments();
+    };
+    reader.readAsText(file);
+  }
+});
+
+// Export chat transcript
+const exportBtn = document.getElementById('exportBtn');
+exportBtn.addEventListener('click', () => {
+  const msgs = [...chatMessages.querySelectorAll('.message')].map((el) => {
+    const who = el.classList.contains('user-message') ? 'You' : 'Automaton';
+    const text = el.querySelector('.message-content')?.innerText || '';
+    return `[${who}]\n${text.trim()}\n`;
+  }).join('\n---\n\n');
+
+  const blob = new Blob([msgs], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `victorian-chat-${sessionId}.txt`;
+  a.click();
+});
 
 modelsBtn.addEventListener('click', () => {
   modelsModal.hidden = false;
