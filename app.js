@@ -143,7 +143,40 @@ imageUploadInput.addEventListener('change', (e) => {
   reader.readAsDataURL(file);
 });
 
-function handleDocFile(file) {
+async function extractPptxText(file) {
+  const zip = await JSZip.loadAsync(file);
+  const slideFiles = Object.keys(zip.files)
+    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+    .sort((a, b) => {
+      const na = parseInt(a.match(/\d+/)?.[0] || '0', 10);
+      const nb = parseInt(b.match(/\d+/)?.[0] || '0', 10);
+      return na - nb;
+    });
+
+  const slidesText = [];
+  for (let i = 0; i < slideFiles.length; i++) {
+    const xml = await zip.files[slideFiles[i]].async('string');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const texts = [...doc.getElementsByTagName('a:t')].map((el) => el.textContent).filter(Boolean);
+    if (texts.length) {
+      slidesText.push(`--- Slide ${i + 1} ---\n${texts.join(' ')}`);
+    }
+  }
+  return slidesText.join('\n\n').slice(0, 15000);
+}
+
+async function handleDocFile(file) {
+  if (/\.pptx$/i.test(file.name) && typeof JSZip !== 'undefined') {
+    try {
+      const text = await extractPptxText(file);
+      pendingDoc = { name: file.name, type: file.type, text: text || '(No readable text found in slides)' };
+      renderAttachments();
+      return;
+    } catch (err) {
+      console.error('PPTX parse error:', err);
+    }
+  }
+
   const isText = /\.(txt|md|csv|json|log)$/i.test(file.name) || file.type.startsWith('text/');
   const reader = new FileReader();
   reader.onload = () => {
