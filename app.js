@@ -13,6 +13,12 @@ const modeToggleBtn = document.getElementById('modeToggleBtn');
 const statusBadge = document.getElementById('statusBadge');
 const newChatBtn = document.getElementById('newChatBtn');
 
+const attachmentBar = document.getElementById('attachmentBar');
+const imageUploadInput = document.getElementById('imageUploadInput');
+const docUploadInput = document.getElementById('docUploadInput');
+
+let pendingImage = null;
+let pendingDoc = null;
 let isImageMode = false;
 
 const settingsModal = document.getElementById('settingsModal');
@@ -72,17 +78,104 @@ function setLoading(isLoading) {
   statusBadge.classList.toggle('thinking', isLoading);
 }
 
-async function sendMessage(message) {
-  appendMessage(message, 'user');
-  setLoading(true);
+function renderAttachments() {
+  attachmentBar.innerHTML = '';
+  if (!pendingImage && !pendingDoc) {
+    attachmentBar.hidden = true;
+    return;
+  }
+  attachmentBar.hidden = false;
 
-  const typingEl = appendMessage('Typing...', 'bot');
+  if (pendingImage) {
+    const chip = document.createElement('div');
+    chip.className = 'attachment-chip';
+    chip.innerHTML = `<span>🖼️ ${escapeHtml(pendingImage.name)}</span>`;
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.textContent = '✕';
+    rm.onclick = () => { pendingImage = null; imageUploadInput.value = ''; renderAttachments(); };
+    chip.appendChild(rm);
+    attachmentBar.appendChild(chip);
+  }
+
+  if (pendingDoc) {
+    const chip = document.createElement('div');
+    chip.className = 'attachment-chip';
+    chip.innerHTML = `<span>📄 ${escapeHtml(pendingDoc.name)}</span>`;
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.textContent = '✕';
+    rm.onclick = () => { pendingDoc = null; docUploadInput.value = ''; renderAttachments(); };
+    chip.appendChild(rm);
+    attachmentBar.appendChild(chip);
+  }
+}
+
+imageUploadInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingImage = { name: file.name, type: file.type, dataUrl: reader.result };
+    renderAttachments();
+  };
+  reader.readAsDataURL(file);
+});
+
+docUploadInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingDoc = { name: file.name, type: file.type, text: String(reader.result || '').slice(0, 12000) };
+    renderAttachments();
+  };
+  reader.readAsText(file);
+});
+
+async function sendMessage(message) {
+  const imgCopy = pendingImage;
+  const docCopy = pendingDoc;
+  pendingImage = null;
+  pendingDoc = null;
+  imageUploadInput.value = '';
+  docUploadInput.value = '';
+  renderAttachments();
+
+  const userBubble = appendMessage(message || (imgCopy ? 'Sent an image' : 'Sent a document'), 'user');
+  if (imgCopy) {
+    const imgEl = document.createElement('img');
+    imgEl.src = imgCopy.dataUrl;
+    imgEl.alt = imgCopy.name;
+    imgEl.className = 'chat-attachment-img';
+    userBubble.querySelector('.message-content').appendChild(imgEl);
+  }
+  if (docCopy) {
+    const docEl = document.createElement('div');
+    docEl.className = 'chat-attachment-doc';
+    docEl.textContent = `📄 ${docCopy.name}`;
+    userBubble.querySelector('.message-content').appendChild(docEl);
+  }
+
+  let fullMessage = message;
+  if (docCopy) {
+    fullMessage += `\n\n[Attached Document: ${docCopy.name}]\n${docCopy.text}`;
+  }
+
+  setLoading(true);
+  const typingEl = appendMessage('Thinking...', 'bot');
 
   try {
     const response = await fetch(getWebhookUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, sessionId, model: selectedChatModel }),
+      body: JSON.stringify({
+        message: fullMessage,
+        sessionId,
+        model: selectedChatModel,
+        image: imgCopy ? { name: imgCopy.name, type: imgCopy.type, dataUrl: imgCopy.dataUrl } : null,
+        document: docCopy ? { name: docCopy.name, text: docCopy.text } : null,
+      }),
     });
 
     const data = await response.json().catch(() => ({}));
@@ -180,7 +273,7 @@ modeToggleBtn.addEventListener('click', () => {
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = userInput.value.trim();
-  if (!text) return;
+  if (!text && !pendingImage && !pendingDoc) return;
   userInput.value = '';
   userInput.style.height = 'auto';
   if (isImageMode) {
