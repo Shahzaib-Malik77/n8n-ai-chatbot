@@ -243,7 +243,7 @@ async function sendMessage(message) {
     userBubble.querySelector('.message-content').appendChild(docEl);
   }
 
-  let fullMessage = message;
+  let fullMessage = message || (imgCopy ? 'Please describe or analyze the attached image.' : 'Please review the attached document.');
   if (docCopy?.text) {
     fullMessage += `\n\n[Attached Document: ${docCopy.name}]\n${docCopy.text}`;
   } else if (docCopy) {
