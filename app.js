@@ -1,5 +1,5 @@
 const STORAGE_KEY_URL = 'n8n_chatbot_webhook_url';
-const DEFAULT_WEBHOOK_URL = 'http://localhost:5678/webhook/chatbot';
+const DEFAULT_WEBHOOK_URL = 'https://n8n.teckovia.cloud/webhook/chatbot';
 const IMAGE_API_BASE = 'https://alarm-pour-impacts-numerous.trycloudflare.com/v1';
 const IMAGE_API_KEY = 'ck_fQ3V3yEgSnMd6iHh3yI4bGce1KUUuBq44C5nA2TjMbw';
 let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1.5';
