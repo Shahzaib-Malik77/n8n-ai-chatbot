@@ -143,15 +143,47 @@ imageUploadInput.addEventListener('change', (e) => {
   reader.readAsDataURL(file);
 });
 
-docUploadInput.addEventListener('change', (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
+function handleDocFile(file) {
+  const isText = /\.(txt|md|csv|json|log)$/i.test(file.name) || file.type.startsWith('text/');
   const reader = new FileReader();
   reader.onload = () => {
-    pendingDoc = { name: file.name, type: file.type, text: String(reader.result || '').slice(0, 12000) };
+    if (isText) {
+      pendingDoc = { name: file.name, type: file.type, text: String(reader.result || '').slice(0, 12000) };
+    } else {
+      pendingDoc = { name: file.name, type: file.type || 'application/octet-stream', dataUrl: reader.result, size: file.size };
+    }
     renderAttachments();
   };
-  reader.readAsText(file);
+  if (isText) {
+    reader.readAsText(file);
+  } else {
+    reader.readAsDataURL(file);
+  }
+}
+
+docUploadInput.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (file) handleDocFile(file);
+});
+
+// Direct image paste (Ctrl+V) in chat
+document.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (!file) continue;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingImage = { name: file.name || 'pasted-image.png', type: file.type, dataUrl: reader.result };
+        renderAttachments();
+      };
+      reader.readAsDataURL(file);
+      e.preventDefault();
+      break;
+    }
+  }
 });
 
 async function sendMessage(message) {
@@ -179,8 +211,10 @@ async function sendMessage(message) {
   }
 
   let fullMessage = message;
-  if (docCopy) {
+  if (docCopy?.text) {
     fullMessage += `\n\n[Attached Document: ${docCopy.name}]\n${docCopy.text}`;
+  } else if (docCopy) {
+    fullMessage += `\n\n[Attached File: ${docCopy.name} (${Math.round((docCopy.size || 0) / 1024)} KB)]`;
   }
 
   setLoading(true);
@@ -195,7 +229,7 @@ async function sendMessage(message) {
         sessionId,
         model: selectedChatModel,
         image: imgCopy ? { name: imgCopy.name, type: imgCopy.type, dataUrl: imgCopy.dataUrl } : null,
-        document: docCopy ? { name: docCopy.name, text: docCopy.text } : null,
+        document: docCopy ? { name: docCopy.name, type: docCopy.type, text: docCopy.text || null, dataUrl: docCopy.dataUrl || null } : null,
       }),
     });
 
@@ -472,11 +506,7 @@ chatMessages.addEventListener('drop', (e) => {
     };
     reader.readAsDataURL(file);
   } else {
-    reader.onload = () => {
-      pendingDoc = { name: file.name, type: file.type, text: String(reader.result || '').slice(0, 12000) };
-      renderAttachments();
-    };
-    reader.readAsText(file);
+    handleDocFile(file);
   }
 });
 
