@@ -460,14 +460,20 @@ modeToggleBtn.addEventListener('click', () => {
   userInput.focus();
 });
 
+function isImageRequest(text) {
+  return /^\/image\b/i.test(text) ||
+    /\b(generate|create|make|draw|paint|render|design)\s+(an?\s+)?(image|picture|photo|illustration|art|logo|portrait|wallpaper)\b/i.test(text) ||
+    /\b(image|pic|picture|tasveer)\s+(bana|bnao|banado|bana\s+do|generate|create)\b/i.test(text);
+}
+
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = userInput.value.trim();
   if (!text && !pendingImage && !pendingDoc) return;
   userInput.value = '';
   userInput.style.height = 'auto';
-  if (isImageMode) {
-    generateImage(text);
+  if (isImageMode || (!pendingImage && !pendingDoc && isImageRequest(text))) {
+    generateImage(text.replace(/^\/image\s*/i, ''));
   } else {
     sendMessage(text);
   }
