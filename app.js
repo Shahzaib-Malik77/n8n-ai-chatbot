@@ -356,28 +356,58 @@ async function sendMessage(message) {
   const typingEl = appendMessage('Thinking...', 'bot');
 
   try {
-    const response = await fetch(getWebhookUrl(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: fullMessage,
-        sessionId,
-        model: selectedChatModel,
-        image: imgCopy ? { name: imgCopy.name, type: imgCopy.type, dataUrl: imgCopy.dataUrl } : null,
-        document: docCopy ? { name: docCopy.name, type: docCopy.type, text: docCopy.text || null, dataUrl: docCopy.dataUrl || null } : null,
-      }),
-    });
+    let reply;
+    if (imgCopy) {
+      const response = await fetch(`${IMAGE_API_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${IMAGE_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: selectedChatModel,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: fullMessage },
+                { type: 'image_url', image_url: { url: imgCopy.dataUrl } },
+              ],
+            },
+          ],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      typingEl.remove();
+      if (!response.ok) {
+        appendMessage(data.error?.message || `HTTP ${response.status}: Vision request failed.`, 'bot error');
+        return;
+      }
+      reply = data.choices?.[0]?.message?.content || 'No response received.';
+    } else {
+      const response = await fetch(getWebhookUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: fullMessage,
+          sessionId,
+          model: selectedChatModel,
+          document: docCopy ? { name: docCopy.name, type: docCopy.type, text: docCopy.text || null, dataUrl: docCopy.dataUrl || null } : null,
+        }),
+      });
 
-    const data = await response.json().catch(() => ({}));
-    typingEl.remove();
+      const data = await response.json().catch(() => ({}));
+      typingEl.remove();
 
-    if (!response.ok) {
-      const errMsg = data.error || `HTTP ${response.status}: Failed to get response from n8n.`;
-      appendMessage(errMsg, 'bot error');
-      return;
+      if (!response.ok) {
+        const errMsg = data.error || `HTTP ${response.status}: Failed to get response from n8n.`;
+        appendMessage(errMsg, 'bot error');
+        return;
+      }
+
+      reply = data.reply || data.output || JSON.stringify(data);
     }
 
-    const reply = data.reply || data.output || JSON.stringify(data);
     appendMessage(reply, 'bot');
   } catch (err) {
     typingEl.remove();
