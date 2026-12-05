@@ -559,6 +559,23 @@ button, .upload-btn {
   font-size: 11px;
 }
 
+.vault-warning {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: rgba(124, 29, 29, 0.1);
+  border-left: 3px solid var(--crimson);
+  color: var(--crimson);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.vault-error {
+  margin-top: 10px;
+  color: var(--crimson);
+  font-weight: 700;
+  font-size: 14px;
+}
+
 @media (max-width: 640px) {
   body {
     padding: 6px;

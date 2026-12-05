@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Victorian Telegraph — n8n Automaton</title>
+  <title>FreeGpt — Victorian AI Automaton</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
@@ -23,7 +23,7 @@
             <img src="avatar.jpg" alt="Profile" class="bot-avatar-img" />
           </div>
           <div>
-            <h1>The Victorian Telegraph</h1>
+            <h1>FreeGpt</h1>
             <span class="status-badge" id="statusBadge">Ready</span>
           </div>
         </div>
@@ -31,6 +31,7 @@
           <button class="btn-secondary" id="modelsBtn" title="Test &amp; Select Models">🧪 Models</button>
           <button class="btn-secondary" id="exportBtn" title="Export Conversation">📜 Export</button>
           <button class="btn-secondary" id="newChatBtn" title="Start a new conversation">New Chat</button>
+          <button class="btn-secondary" id="lockBtn" title="Lock &amp; Switch Account">🔒 Lock</button>
           <button class="btn-icon" id="settingsBtn" title="Webhook Settings">⚙️</button>
         </div>
       </header>
@@ -72,6 +73,31 @@
           <button type="submit" id="sendBtn" class="btn-primary">Send</button>
         </form>
       </footer>
+    </div>
+  </div>
+
+  <!-- Vault / Password Lock Modal -->
+  <div class="modal-overlay" id="vaultModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🔐 FreeGpt Private Vault</h2>
+      </div>
+      <form id="vaultForm" class="modal-body">
+        <label for="vaultUserInput">Account Name</label>
+        <input type="text" id="vaultUserInput" placeholder="e.g. shahzaib" required />
+
+        <label for="vaultPassInput" style="margin-top: 12px;">Password</label>
+        <input type="password" id="vaultPassInput" placeholder="Enter your secret password" required />
+
+        <p class="vault-warning">
+          ⚠️ <strong>Important:</strong> There is no password reset or recovery option. Please choose your password carefully and make sure you remember it, as your private chat history is permanently tied to this account.
+        </p>
+        <div id="vaultError" class="vault-error" hidden></div>
+
+        <div class="modal-footer">
+          <button type="submit" class="btn-primary">Unlock / Create Account</button>
+        </div>
+      </form>
     </div>
   </div>
 

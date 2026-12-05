@@ -57,6 +57,107 @@ function formatMessage(text) {
   return formatted;
 }
 
+let currentVaultUser = null;
+
+function simpleHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+function getVaults() {
+  try {
+    return JSON.parse(localStorage.getItem('freegpt_vaults') || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveVaults(vaults) {
+  localStorage.setItem('freegpt_vaults', JSON.stringify(vaults));
+}
+
+function saveCurrentHistory() {
+  if (!currentVaultUser) return;
+  const vaults = getVaults();
+  if (!vaults[currentVaultUser]) return;
+  const items = [...chatMessages.querySelectorAll('.message')].map((el) => ({
+    role: el.classList.contains('user-message') ? 'user' : (el.classList.contains('error') ? 'bot error' : 'bot'),
+    html: el.querySelector('.message-content')?.innerHTML || '',
+  }));
+  vaults[currentVaultUser].history = items;
+  vaults[currentVaultUser].sessionId = sessionId;
+  saveVaults(vaults);
+}
+
+function loadVaultHistory(username) {
+  const vaults = getVaults();
+  const vault = vaults[username];
+  chatMessages.innerHTML = '';
+  if (vault?.history?.length) {
+    vault.history.forEach((item) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = `message ${item.role}-message`;
+      const content = document.createElement('div');
+      content.className = 'message-content';
+      content.innerHTML = item.html;
+      wrapper.appendChild(content);
+      chatMessages.appendChild(wrapper);
+    });
+    sessionId = vault.sessionId || generateSessionId();
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  } else {
+    sessionId = generateSessionId();
+    appendMessage(`Welcome, <strong>${escapeHtml(username)}</strong>! Your private FreeGpt vault is unlocked.`, 'bot');
+  }
+}
+
+const vaultModal = document.getElementById('vaultModal');
+const vaultForm = document.getElementById('vaultForm');
+const vaultUserInput = document.getElementById('vaultUserInput');
+const vaultPassInput = document.getElementById('vaultPassInput');
+const vaultError = document.getElementById('vaultError');
+const lockBtn = document.getElementById('lockBtn');
+
+vaultForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const user = vaultUserInput.value.trim().toLowerCase();
+  const pass = vaultPassInput.value;
+  if (!user || !pass) return;
+
+  const vaults = getVaults();
+  const passHash = simpleHash(pass);
+
+  if (vaults[user]) {
+    if (vaults[user].passHash !== passHash) {
+      vaultError.textContent = 'Incorrect password for this account.';
+      vaultError.hidden = false;
+      return;
+    }
+  } else {
+    vaults[user] = { passHash, history: [], sessionId: generateSessionId() };
+    saveVaults(vaults);
+  }
+
+  vaultError.hidden = true;
+  currentVaultUser = user;
+  vaultPassInput.value = '';
+  vaultModal.hidden = true;
+  loadVaultHistory(user);
+});
+
+lockBtn.addEventListener('click', () => {
+  saveCurrentHistory();
+  currentVaultUser = null;
+  chatMessages.innerHTML = '';
+  vaultError.hidden = true;
+  vaultModal.hidden = false;
+  vaultUserInput.focus();
+});
+
 function appendMessage(text, role) {
   const wrapper = document.createElement('div');
   wrapper.className = `message ${role}-message`;
@@ -89,6 +190,7 @@ function appendMessage(text, role) {
   wrapper.appendChild(content);
   chatMessages.appendChild(wrapper);
   chatMessages.scrollTop = chatMessages.scrollHeight;
+  saveCurrentHistory();
   return wrapper;
 }
 
