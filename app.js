@@ -13,12 +13,6 @@ if (!CHAT_MODELS.some((m) => m.id === selectedChatModel)) {
   localStorage.setItem('n8n_chat_model', selectedChatModel);
 }
 const USAGE_URL = 'https://n8n.teckovia.cloud/webhook/usage';
-function fmtTokens(n) {
-  if (!Number.isFinite(n)) return '?';
-  if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
-  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
-  return String(Math.round(n));
-}
 async function refreshUsage() {
   const textEl = document.getElementById('usageText');
   const fillEl = document.getElementById('usageBarFill');
@@ -31,10 +25,10 @@ async function refreshUsage() {
     const used = Number(d.used);
     const remaining = Number.isFinite(Number(d.remaining)) ? Number(d.remaining) : total - used;
     if (!Number.isFinite(used)) throw new Error('bad usage data');
-    textEl.textContent = `Tokens: ${used.toLocaleString()} used · ${fmtTokens(remaining)} left of ${fmtTokens(total)}`;
+    textEl.innerHTML = `<span class="usage-used"><strong>${Math.round(used).toLocaleString('en-US')}</strong> tokens used</span><span class="usage-left"><strong>${Math.round(remaining).toLocaleString('en-US')}</strong> tokens left <span class="usage-total">of ${Math.round(total).toLocaleString('en-US')} total</span></span>`;
     if (fillEl) fillEl.style.width = Math.min(100, Math.max(0, (used / total) * 100)) + '%';
   } catch {
-    if (textEl.textContent.includes('loading')) textEl.textContent = 'Tokens: usage unavailable';
+    if (textEl.textContent.includes('loading')) textEl.textContent = 'Token usage unavailable';
   }
 }
 function updateActiveModelLabel() {
