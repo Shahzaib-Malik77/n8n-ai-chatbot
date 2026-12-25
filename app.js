@@ -12,6 +12,31 @@ if (!CHAT_MODELS.some((m) => m.id === selectedChatModel)) {
   selectedChatModel = CHAT_MODELS[0].id;
   localStorage.setItem('n8n_chat_model', selectedChatModel);
 }
+const USAGE_URL = 'https://n8n.teckovia.cloud/webhook/usage';
+function fmtTokens(n) {
+  if (!Number.isFinite(n)) return '?';
+  if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(Math.round(n));
+}
+async function refreshUsage() {
+  const textEl = document.getElementById('usageText');
+  const fillEl = document.getElementById('usageBarFill');
+  if (!textEl) return;
+  try {
+    const res = await fetch(USAGE_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    const total = Number(d.total) || 100000000;
+    const used = Number(d.used);
+    const remaining = Number.isFinite(Number(d.remaining)) ? Number(d.remaining) : total - used;
+    if (!Number.isFinite(used)) throw new Error('bad usage data');
+    textEl.textContent = `Tokens: ${used.toLocaleString()} used · ${fmtTokens(remaining)} left of ${fmtTokens(total)}`;
+    if (fillEl) fillEl.style.width = Math.min(100, Math.max(0, (used / total) * 100)) + '%';
+  } catch {
+    if (textEl.textContent.includes('loading')) textEl.textContent = 'Tokens: usage unavailable';
+  }
+}
 function updateActiveModelLabel() {
   const el = document.getElementById('activeModelLabel');
   const m = CHAT_MODELS.find((x) => x.id === selectedChatModel);
@@ -372,6 +397,7 @@ async function sendMessage(message) {
   } finally {
     setLoading(false);
     userInput.focus();
+    refreshUsage();
   }
 }
 
@@ -646,4 +672,6 @@ avatarLightbox.addEventListener('click', () => {
 
 loadHistory();
 updateActiveModelLabel();
+refreshUsage();
+setInterval(refreshUsage, 60000);
 userInput.focus();

@@ -637,7 +637,38 @@ button, .upload-btn {
   text-align: center;
   padding: 8px 14px;
   font-size: 0.95rem;
-  color: #f3e5c3;
-  background: rgba(120, 72, 20, 0.35);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+  font-weight: 700;
+  color: #5b3413;
+  background: #e8d5ae;
+  border-bottom: 1px solid rgba(120, 72, 20, 0.55);
+}
+
+.usage-meter {
+  flex: 1 1 auto;
+  min-width: 150px;
+  max-width: 340px;
+  margin: 0 18px;
+  text-align: center;
+  color: #f6e7c8;
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+.usage-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usage-bar {
+  height: 7px;
+  margin-top: 4px;
+  border: 1px solid var(--brass);
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.usage-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #b8860b, #e9c673);
+  transition: width 0.6s ease;
+}
+@media (max-width: 760px) {
+  .chat-header { flex-wrap: wrap; gap: 8px; }
+  .usage-meter { order: 3; flex-basis: 100%; max-width: none; margin: 0; }
 }
