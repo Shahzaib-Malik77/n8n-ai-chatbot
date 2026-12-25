@@ -6,9 +6,6 @@ let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1
 const CHAT_MODELS = [
   { id: 'inferdex/deepseek-v4.1-flash-1214-eco', label: 'DeepSeek Eco', note: 'Fast & free (recommended)' },
   { id: 'inferdex/deepseek-v4.1-flash-1214-1m', label: 'DeepSeek 1M', note: 'Long context 1M' },
-  { id: 'inferdex/muse-glimmer-30b', label: 'Muse Glimmer 30B', note: 'Muse Glimmer chat model' },
-  { id: 'inferdex/muse-glimmer-30b-1m', label: 'Muse Glimmer 30B 1M', note: 'Muse Glimmer, long context' },
-  { id: 'inferdex/muse-glimmer-30b-nitro', label: 'Muse Glimmer 30B Nitro', note: 'Muse Glimmer, fast' },
 ];
 let selectedChatModel = localStorage.getItem('n8n_chat_model');
 if (!CHAT_MODELS.some((m) => m.id === selectedChatModel)) {
