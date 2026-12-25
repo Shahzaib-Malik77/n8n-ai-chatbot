@@ -632,3 +632,12 @@ button, .upload-btn {
     max-width: 92%;
   }
 }
+
+.availability-banner {
+  text-align: center;
+  padding: 8px 14px;
+  font-size: 0.95rem;
+  color: #f3e5c3;
+  background: rgba(120, 72, 20, 0.35);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.45);
+}

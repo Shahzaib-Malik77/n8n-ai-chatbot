@@ -3,7 +3,23 @@ const DEFAULT_WEBHOOK_URL = 'https://n8n.teckovia.cloud/webhook/chatbot';
 const IMAGE_API_BASE = 'https://alarm-pour-impacts-numerous.trycloudflare.com/v1';
 const IMAGE_API_KEY = 'ck_fQ3V3yEgSnMd6iHh3yI4bGce1KUUuBq44C5nA2TjMbw';
 let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1.5';
-let selectedChatModel = localStorage.getItem('n8n_chat_model') || 'gpt-6-luna';
+const CHAT_MODELS = [
+  { id: 'inferdex/deepseek-v4.1-flash-1214-eco', label: 'DeepSeek Eco', note: 'Fast & free (recommended)' },
+  { id: 'inferdex/deepseek-v4.1-flash-1214-1m', label: 'DeepSeek 1M', note: 'Long context 1M' },
+  { id: 'inferdex/muse-glimmer-30b', label: 'Muse Glimmer 30B', note: 'Muse Glimmer chat model' },
+  { id: 'inferdex/muse-glimmer-30b-1m', label: 'Muse Glimmer 30B 1M', note: 'Muse Glimmer, long context' },
+  { id: 'inferdex/muse-glimmer-30b-nitro', label: 'Muse Glimmer 30B Nitro', note: 'Muse Glimmer, fast' },
+];
+let selectedChatModel = localStorage.getItem('n8n_chat_model');
+if (!CHAT_MODELS.some((m) => m.id === selectedChatModel)) {
+  selectedChatModel = CHAT_MODELS[0].id;
+  localStorage.setItem('n8n_chat_model', selectedChatModel);
+}
+function updateActiveModelLabel() {
+  const el = document.getElementById('activeModelLabel');
+  const m = CHAT_MODELS.find((x) => x.id === selectedChatModel);
+  if (el && m) el.textContent = m.label;
+}
 
 const chatMessages = document.getElementById('chatMessages');
 const chatForm = document.getElementById('chatForm');
@@ -57,48 +73,36 @@ function formatMessage(text) {
   return formatted;
 }
 
-let currentVaultUser = null;
-
-function simpleHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16);
-}
-
-function getVaults() {
-  try {
-    return JSON.parse(localStorage.getItem('freegpt_vaults') || '{}');
-  } catch {
-    return {};
-  }
-}
-
-function saveVaults(vaults) {
-  localStorage.setItem('freegpt_vaults', JSON.stringify(vaults));
-}
+const HISTORY_KEY = 'freegpt_history';
+const SESSION_KEY = 'freegpt_session_id';
+sessionId = localStorage.getItem(SESSION_KEY) || sessionId;
+localStorage.setItem(SESSION_KEY, sessionId);
 
 function saveCurrentHistory() {
-  if (!currentVaultUser) return;
-  const vaults = getVaults();
-  if (!vaults[currentVaultUser]) return;
-  const items = [...chatMessages.querySelectorAll('.message')].map((el) => ({
-    role: el.classList.contains('user-message') ? 'user' : (el.classList.contains('error') ? 'bot error' : 'bot'),
-    html: el.querySelector('.message-content')?.innerHTML || '',
-  }));
-  vaults[currentVaultUser].history = items;
-  vaults[currentVaultUser].sessionId = sessionId;
-  saveVaults(vaults);
+  try {
+    const items = [...chatMessages.querySelectorAll('.message')].map((el) => ({
+      role: el.classList.contains('user-message') ? 'user' : (el.classList.contains('error') ? 'bot error' : 'bot'),
+      html: el.querySelector('.message-content')?.innerHTML || '',
+    }));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+    localStorage.setItem(SESSION_KEY, sessionId);
+  } catch {}
 }
 
-function loadVaultHistory(username) {
-  const vaults = getVaults();
-  const vault = vaults[username];
-  chatMessages.innerHTML = '';
-  if (vault?.history?.length) {
-    vault.history.forEach((item) => {
+function loadHistory() {
+  let items = null;
+  try { items = JSON.parse(localStorage.getItem(HISTORY_KEY) || 'null'); } catch {}
+  if (!items) {
+    // Migrate old Private Vault history (first account) so nothing is lost
+    try {
+      const vaults = JSON.parse(localStorage.getItem('freegpt_vaults') || '{}');
+      const first = Object.values(vaults)[0];
+      if (first?.history?.length) items = first.history;
+    } catch {}
+  }
+  if (items?.length) {
+    chatMessages.innerHTML = '';
+    items.forEach((item) => {
       const wrapper = document.createElement('div');
       wrapper.className = `message ${item.role}-message`;
       const content = document.createElement('div');
@@ -107,56 +111,9 @@ function loadVaultHistory(username) {
       wrapper.appendChild(content);
       chatMessages.appendChild(wrapper);
     });
-    sessionId = vault.sessionId || generateSessionId();
     chatMessages.scrollTop = chatMessages.scrollHeight;
-  } else {
-    sessionId = generateSessionId();
-    appendMessage(`Welcome, <strong>${escapeHtml(username)}</strong>! Your private FreeGpt vault is unlocked.`, 'bot');
   }
 }
-
-const vaultModal = document.getElementById('vaultModal');
-const vaultForm = document.getElementById('vaultForm');
-const vaultUserInput = document.getElementById('vaultUserInput');
-const vaultPassInput = document.getElementById('vaultPassInput');
-const vaultError = document.getElementById('vaultError');
-const lockBtn = document.getElementById('lockBtn');
-
-vaultForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const user = vaultUserInput.value.trim().toLowerCase();
-  const pass = vaultPassInput.value;
-  if (!user || !pass) return;
-
-  const vaults = getVaults();
-  const passHash = simpleHash(pass);
-
-  if (vaults[user]) {
-    if (vaults[user].passHash !== passHash) {
-      vaultError.textContent = 'Incorrect password for this account.';
-      vaultError.hidden = false;
-      return;
-    }
-  } else {
-    vaults[user] = { passHash, history: [], sessionId: generateSessionId() };
-    saveVaults(vaults);
-  }
-
-  vaultError.hidden = true;
-  currentVaultUser = user;
-  vaultPassInput.value = '';
-  vaultModal.hidden = true;
-  loadVaultHistory(user);
-});
-
-lockBtn.addEventListener('click', () => {
-  saveCurrentHistory();
-  currentVaultUser = null;
-  chatMessages.innerHTML = '';
-  vaultError.hidden = true;
-  vaultModal.hidden = false;
-  vaultUserInput.focus();
-});
 
 function appendMessage(text, role) {
   const wrapper = document.createElement('div');
@@ -524,6 +481,7 @@ userInput.addEventListener('input', () => {
 newChatBtn.addEventListener('click', () => {
   sessionId = generateSessionId();
   chatMessages.innerHTML = '';
+  localStorage.setItem(SESSION_KEY, sessionId);
   appendMessage('A fresh conversation has begun. How may I assist you?', 'bot');
 });
 
@@ -555,33 +513,23 @@ const closeModelsBtn = document.getElementById('closeModelsBtn');
 const modelsList = document.getElementById('modelsList');
 
 async function testModel(modelId, statusEl, btnEl) {
-  const isImg = modelId.includes('image');
   btnEl.disabled = true;
   btnEl.textContent = '...';
   statusEl.className = 'model-status';
   statusEl.textContent = 'Testing...';
-
   try {
-    const endpoint = isImg ? '/images/generations' : '/chat/completions';
-    const payload = isImg
-      ? { model: modelId, prompt: 'a red dot', n: 1, size: '1024x1024' }
-      : { model: modelId, messages: [{ role: 'user', content: 'hi' }], max_tokens: 5 };
-
-    const res = await fetch(`${IMAGE_API_BASE}${endpoint}`, {
+    const res = await fetch(getWebhookUrl(), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${IMAGE_API_KEY}`,
-      },
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Reply with only: OK', sessionId: 'model-test', model: modelId }),
     });
     const data = await res.json().catch(() => ({}));
-    if (res.ok) {
+    if (res.ok && (data.reply || data.output)) {
       statusEl.className = 'model-status ok';
       statusEl.textContent = '✅ Working';
     } else {
       statusEl.className = 'model-status fail';
-      statusEl.textContent = `❌ ${data.error?.code || res.status}: ${data.error?.message || 'Failed'}`;
+      statusEl.textContent = `❌ ${data.error || res.status}: test failed`;
     }
   } catch (err) {
     statusEl.className = 'model-status fail';
@@ -592,66 +540,46 @@ async function testModel(modelId, statusEl, btnEl) {
   }
 }
 
-async function loadModels() {
-  modelsList.innerHTML = 'Loading models...';
-  try {
-    const res = await fetch(`${IMAGE_API_BASE}/models`, {
-      headers: { 'Authorization': `Bearer ${IMAGE_API_KEY}` },
-    });
-    const data = await res.json();
-    const models = data.data || [];
-    if (!models.length) {
-      modelsList.innerHTML = 'No models found.';
-      return;
-    }
-    modelsList.innerHTML = '';
-    models.forEach((m) => {
-      const isImg = m.id.includes('image');
-      const row = document.createElement('div');
-      row.className = 'model-row';
-
-      const info = document.createElement('div');
-      info.className = 'model-info';
-      const isActive = isImg ? m.id === selectedImageModel : m.id === selectedChatModel;
-      const nameEl = document.createElement('div');
-      nameEl.className = 'model-name';
-      nameEl.textContent = `${isImg ? '🎨' : '💬'} ${m.id}${isActive ? ' (Active)' : ''}`;
-      const statusEl = document.createElement('div');
-      statusEl.className = 'model-status';
-      statusEl.textContent = isImg ? 'Image model' : 'Chat model';
-      info.append(nameEl, statusEl);
-
-      const actions = document.createElement('div');
-      actions.className = 'model-actions';
-
-      const runBtn = document.createElement('button');
-      runBtn.className = 'btn-secondary btn-xs';
-      runBtn.textContent = '▶ Run';
-      runBtn.onclick = () => testModel(m.id, statusEl, runBtn);
-      actions.appendChild(runBtn);
-
-      const useBtn = document.createElement('button');
-      useBtn.className = 'btn-primary btn-xs';
-      useBtn.textContent = isActive ? 'Active' : 'Use';
-      useBtn.disabled = isActive;
-      useBtn.onclick = () => {
-        if (isImg) {
-          selectedImageModel = m.id;
-          localStorage.setItem('n8n_image_model', m.id);
-        } else {
-          selectedChatModel = m.id;
-          localStorage.setItem('n8n_chat_model', m.id);
-        }
-        loadModels();
-      };
-      actions.appendChild(useBtn);
-
-      row.append(info, actions);
-      modelsList.appendChild(row);
-    });
-  } catch (err) {
-    modelsList.innerHTML = `Error loading models: ${err.message}`;
-  }
+function loadModels() {
+  modelsList.innerHTML = '';
+  const intro = document.createElement('p');
+  intro.className = 'hint';
+  intro.textContent = 'Free AI available until about 25 January 2027 (InferDex 100M free tokens). Pick any model:';
+  modelsList.appendChild(intro);
+  CHAT_MODELS.forEach((m) => {
+    const isActive = m.id === selectedChatModel;
+    const row = document.createElement('div');
+    row.className = 'model-row';
+    const info = document.createElement('div');
+    info.className = 'model-info';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'model-name';
+    nameEl.textContent = `💬 ${m.label}${isActive ? ' (Active)' : ''}`;
+    const statusEl = document.createElement('div');
+    statusEl.className = 'model-status';
+    statusEl.textContent = `${m.note} · ${m.id}`;
+    info.append(nameEl, statusEl);
+    const actions = document.createElement('div');
+    actions.className = 'model-actions';
+    const runBtn = document.createElement('button');
+    runBtn.className = 'btn-secondary btn-xs';
+    runBtn.textContent = '▶ Run';
+    runBtn.onclick = () => testModel(m.id, statusEl, runBtn);
+    actions.appendChild(runBtn);
+    const useBtn = document.createElement('button');
+    useBtn.className = 'btn-primary btn-xs';
+    useBtn.textContent = isActive ? 'Active' : 'Use';
+    useBtn.disabled = isActive;
+    useBtn.onclick = () => {
+      selectedChatModel = m.id;
+      localStorage.setItem('n8n_chat_model', m.id);
+      updateActiveModelLabel();
+      loadModels();
+    };
+    actions.appendChild(useBtn);
+    row.append(info, actions);
+    modelsList.appendChild(row);
+  });
 }
 
 // Drag & Drop file upload on chat area
@@ -718,3 +646,7 @@ avatarLightbox.addEventListener('click', () => {
   avatarLightbox.classList.remove('open');
   setTimeout(() => { avatarLightbox.hidden = true; }, 250);
 });
+
+loadHistory();
+updateActiveModelLabel();
+userInput.focus();

@@ -31,10 +31,12 @@
           <button class="btn-secondary" id="modelsBtn" title="Test &amp; Select Models">🧪 Models</button>
           <button class="btn-secondary" id="exportBtn" title="Export Conversation">📜 Export</button>
           <button class="btn-secondary" id="newChatBtn" title="Start a new conversation">New Chat</button>
-          <button class="btn-secondary" id="lockBtn" title="Lock &amp; Switch Account">🔒 Lock</button>
           <button class="btn-icon" id="settingsBtn" title="Webhook Settings">⚙️</button>
         </div>
       </header>
+      <div class="availability-banner" id="availabilityBanner">
+        ✨ Free AI available until about <strong>25 January 2027</strong> (InferDex 100M free tokens) · Model: <strong id="activeModelLabel">DeepSeek Eco</strong>
+      </div>
 
       <main class="chat-messages" id="chatMessages">
         <div class="message bot-message">
@@ -73,31 +75,6 @@
           <button type="submit" id="sendBtn" class="btn-primary">Send</button>
         </form>
       </footer>
-    </div>
-  </div>
-
-  <!-- Vault / Password Lock Modal -->
-  <div class="modal-overlay" id="vaultModal">
-    <div class="modal">
-      <div class="modal-header">
-        <h2>🔐 FreeGpt Private Vault</h2>
-      </div>
-      <form id="vaultForm" class="modal-body">
-        <label for="vaultUserInput">Account Name</label>
-        <input type="text" id="vaultUserInput" placeholder="e.g. shahzaib" required />
-
-        <label for="vaultPassInput" style="margin-top: 12px;">Password</label>
-        <input type="password" id="vaultPassInput" placeholder="Enter your secret password" required />
-
-        <p class="vault-warning">
-          ⚠️ <strong>Important:</strong> There is no password reset or recovery option. Please choose your password carefully and make sure you remember it, as your private chat history is permanently tied to this account.
-        </p>
-        <div id="vaultError" class="vault-error" hidden></div>
-
-        <div class="modal-footer">
-          <button type="submit" class="btn-primary">Unlock / Create Account</button>
-        </div>
-      </form>
     </div>
   </div>
 
