@@ -1,5 +1,4 @@
-const STORAGE_KEY_URL = 'n8n_chatbot_webhook_url';
-const DEFAULT_WEBHOOK_URL = 'https://n8n.teckovia.cloud/webhook/chatbot';
+const CHATBOT_WEBHOOK_URL = 'https://n8n.teckovia.cloud/webhook/chatbot';
 const IMAGE_API_BASE = 'https://alarm-pour-impacts-numerous.trycloudflare.com/v1';
 const IMAGE_API_KEY = 'ck_fQ3V3yEgSnMd6iHh3yI4bGce1KUUuBq44C5nA2TjMbw';
 let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1.5';
@@ -53,12 +52,6 @@ let pendingImage = null;
 let pendingDoc = null;
 let isImageMode = false;
 
-const settingsModal = document.getElementById('settingsModal');
-const settingsBtn = document.getElementById('settingsBtn');
-const closeModalBtn = document.getElementById('closeModalBtn');
-const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
-const saveSettingsBtn = document.getElementById('saveSettingsBtn');
-const webhookUrlInput = document.getElementById('webhookUrlInput');
 
 let sessionId = generateSessionId();
 
@@ -66,9 +59,6 @@ function generateSessionId() {
   return 'sess_' + Math.random().toString(36).slice(2, 11);
 }
 
-function getWebhookUrl() {
-  return localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEBHOOK_URL;
-}
 
 function escapeHtml(text) {
   const div = document.createElement('div');
@@ -358,7 +348,7 @@ async function sendMessage(message) {
       }
       reply = data.choices?.[0]?.message?.content || 'No response received.';
     } else {
-      const response = await fetch(getWebhookUrl(), {
+      const response = await fetch(CHATBOT_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -385,7 +375,7 @@ async function sendMessage(message) {
   } catch (err) {
     typingEl.remove();
     appendMessage(
-      `Connection error: ${err.message}. Please verify that n8n is running and your Webhook URL is correct.`,
+      `Connection error: ${err.message}. Please try again in a moment.`,
       'bot error'
     );
   } finally {
@@ -502,27 +492,6 @@ newChatBtn.addEventListener('click', () => {
   appendMessage('A fresh conversation has begun. How may I assist you?', 'bot');
 });
 
-function openSettings() {
-  webhookUrlInput.value = getWebhookUrl();
-  settingsModal.hidden = false;
-}
-
-function closeSettings() {
-  settingsModal.hidden = true;
-}
-
-settingsBtn.addEventListener('click', openSettings);
-closeModalBtn.addEventListener('click', closeSettings);
-cancelSettingsBtn.addEventListener('click', closeSettings);
-
-saveSettingsBtn.addEventListener('click', () => {
-  const url = webhookUrlInput.value.trim();
-  if (url) {
-    localStorage.setItem(STORAGE_KEY_URL, url);
-  }
-  closeSettings();
-});
-
 // Models modal & live testing
 const modelsModal = document.getElementById('modelsModal');
 const modelsBtn = document.getElementById('modelsBtn');
@@ -535,7 +504,7 @@ async function testModel(modelId, statusEl, btnEl) {
   statusEl.className = 'model-status';
   statusEl.textContent = 'Testing...';
   try {
-    const res = await fetch(getWebhookUrl(), {
+    const res = await fetch(CHATBOT_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'Reply with only: OK', sessionId: 'model-test', model: modelId }),
