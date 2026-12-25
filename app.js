@@ -25,7 +25,7 @@ async function refreshUsage() {
     const used = Number(d.used);
     const remaining = Number.isFinite(Number(d.remaining)) ? Number(d.remaining) : total - used;
     if (!Number.isFinite(used)) throw new Error('bad usage data');
-    textEl.innerHTML = `<span class="usage-used"><strong>${Math.round(used).toLocaleString('en-US')}</strong> tokens used</span><span class="usage-left"><strong>${Math.round(remaining).toLocaleString('en-US')}</strong> tokens left <span class="usage-total">of ${Math.round(total).toLocaleString('en-US')} total</span></span>`;
+    textEl.innerHTML = `<span class="usage-used"><strong>${Math.round(used).toLocaleString('en-US')}</strong> tokens used</span><span class="usage-left"><strong>${Math.round(remaining).toLocaleString('en-US')}</strong> tokens left <span class="usage-total">of 100 million total</span></span>`;
     if (fillEl) fillEl.style.width = Math.min(100, Math.max(0, (used / total) * 100)) + '%';
   } catch {
     if (textEl.textContent.includes('loading')) textEl.textContent = 'Token usage unavailable';
