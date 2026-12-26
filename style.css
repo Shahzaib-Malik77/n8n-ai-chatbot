@@ -620,16 +620,107 @@ button, .upload-btn {
   font-size: 14px;
 }
 
+/* Mobile layout: full-screen app, compact header, thumb-friendly input */
 @media (max-width: 640px) {
+  html, body {
+    height: 100dvh;
+  }
   body {
-    padding: 6px;
+    padding: 0;
+    align-items: stretch;
   }
   .victorian-frame {
-    height: 98vh;
-    padding: 8px;
+    height: 100dvh;
+    max-width: none;
+    padding: 6px;
+    border-width: 2px;
+    outline-offset: -5px;
   }
-  .message {
-    max-width: 92%;
+  .corner { font-size: 15px; }
+  .chat-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .header-left { gap: 10px; }
+  .bot-avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .chat-header h1 { font-size: 16px; }
+  .status-badge { font-size: 12px; }
+  .header-actions {
+    flex-basis: 100%;
+    gap: 6px;
+  }
+  .header-actions .btn-secondary {
+    flex: 1;
+    padding: 9px 6px;
+    font-size: 11px;
+    min-height: 40px;
+  }
+  .usage-meter {
+    padding: 7px 12px 9px;
+    border-radius: 9px;
+  }
+  .usage-used { font-size: 0.95rem; }
+  .usage-used strong { font-size: 1.12rem; }
+  .usage-left { font-size: 0.88rem; }
+  .usage-left strong { font-size: 1rem; }
+  .usage-bar { height: 9px; margin-top: 6px; }
+  .availability-banner {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    line-height: 1.35;
+  }
+  .chat-messages {
+    padding: 14px 12px;
+    gap: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .message { max-width: 94%; }
+  .message-content {
+    padding: 10px 13px;
+    font-size: 16px;
+  }
+  .chat-attachment-img {
+    max-width: 100%;
+    height: auto;
+  }
+  .chat-input-area {
+    padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
+  }
+  .chat-form { gap: 6px; }
+  .mode-btn {
+    padding: 9px 8px;
+    font-size: 11px;
+    min-height: 44px;
+  }
+  .upload-btn {
+    padding: 9px 10px;
+    min-height: 44px;
+    min-width: 42px;
+  }
+  textarea {
+    font-size: 16px; /* stops auto-zoom on focus */
+    padding: 10px 11px;
+    min-height: 44px;
+    max-height: 110px;
+    min-width: 0;
+  }
+  .btn-primary {
+    padding: 11px 14px;
+    min-height: 44px;
+  }
+  .modal {
+    width: calc(100% - 24px);
+    max-height: 88dvh;
+    overflow-y: auto;
+    padding: 18px 16px;
+  }
+  .models-list { max-height: 55dvh; }
+  .model-row {
+    flex-wrap: wrap;
+    padding: 10px;
   }
 }
 
