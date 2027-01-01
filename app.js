@@ -359,7 +359,19 @@ async function sendMessage(message) {
         },
         body: JSON.stringify({
           model: selectedChatModel,
-          messages: [{ role: 'user', content: fullMessage }],
+          messages: (() => {
+            const history = [...chatMessages.querySelectorAll('.message')]
+              .filter((el) => !el.classList.contains('error'))
+              .map((el) => ({
+                role: el.classList.contains('user-message') ? 'user' : 'assistant',
+                content: (el.querySelector('.message-content')?.innerText || '').replace(/\n?\d{1,2}:\d{2}\s*(AM|PM)?\s*(Copy|Copied!)?\s*$/i, '').trim(),
+              }))
+              .filter((m) => m.content && m.content !== 'Thinking...' && m.content !== 'Generating image...');
+            // Last entry is the current user message already shown in chat; replace it with fullMessage (includes doc text)
+            if (history.length && history[history.length - 1].role === 'user') history.pop();
+            history.push({ role: 'user', content: fullMessage });
+            return history.slice(-30);
+          })(),
         }),
       });
       const data = await response.json().catch(() => ({}));
