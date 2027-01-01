@@ -2,9 +2,12 @@ const CHATBOT_WEBHOOK_URL = 'https://n8n.teckovia.cloud/webhook/chatbot';
 const IMAGE_API_BASE = 'https://alarm-pour-impacts-numerous.trycloudflare.com/v1';
 const IMAGE_API_KEY = 'ck_fQ3V3yEgSnMd6iHh3yI4bGce1KUUuBq44C5nA2TjMbw';
 let selectedImageModel = localStorage.getItem('n8n_image_model') || 'gpt-image-1.5';
+const INFERWAY_API_BASE = 'https://api.inferway.ai/v1';
+const INFERWAY_API_KEY = 'inferway_live_463ddc9d316ae6b5_PUICDAJaN8qBeRfP_e9jfA3G0gH1YNnQfDChlXPz4cE';
 const CHAT_MODELS = [
   { id: 'inferdex/deepseek-v4.1-flash-1214-eco', label: 'DeepSeek Eco', note: 'Fast & free (recommended)' },
   { id: 'inferdex/deepseek-v4.1-flash-1214-1m', label: 'DeepSeek 1M', note: 'Long context 1M' },
+  { id: 'qwen/qwen4-35b-a3b-uncensored', label: 'Qwen4 35B Uncensored', note: 'Inferway free 1.5M tokens/day', provider: 'inferway' },
 ];
 let selectedChatModel = localStorage.getItem('n8n_chat_model');
 if (!CHAT_MODELS.some((m) => m.id === selectedChatModel)) {
@@ -347,6 +350,25 @@ async function sendMessage(message) {
         return;
       }
       reply = data.choices?.[0]?.message?.content || 'No response received.';
+    } else if (CHAT_MODELS.find((m) => m.id === selectedChatModel)?.provider === 'inferway') {
+      const response = await fetch(`${INFERWAY_API_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${INFERWAY_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: selectedChatModel,
+          messages: [{ role: 'user', content: fullMessage }],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      typingEl.remove();
+      if (!response.ok) {
+        appendMessage(data.error?.message || `HTTP ${response.status}: Inferway request failed.`, 'bot error');
+        return;
+      }
+      reply = data.choices?.[0]?.message?.content || 'No response received.';
     } else {
       const response = await fetch(CHATBOT_WEBHOOK_URL, {
         method: 'POST',
@@ -504,13 +526,20 @@ async function testModel(modelId, statusEl, btnEl) {
   statusEl.className = 'model-status';
   statusEl.textContent = 'Testing...';
   try {
-    const res = await fetch(CHATBOT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: 'Reply with only: OK', sessionId: 'model-test', model: modelId }),
-    });
+    const isInferway = CHAT_MODELS.find((m) => m.id === modelId)?.provider === 'inferway';
+    const res = isInferway
+      ? await fetch(`${INFERWAY_API_BASE}/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${INFERWAY_API_KEY}` },
+          body: JSON.stringify({ model: modelId, messages: [{ role: 'user', content: 'Reply with only: OK' }], max_tokens: 20 }),
+        })
+      : await fetch(CHATBOT_WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: 'Reply with only: OK', sessionId: 'model-test', model: modelId }),
+        });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && (data.reply || data.output)) {
+    if (res.ok && (data.reply || data.output || data.choices?.[0]?.message?.content)) {
       statusEl.className = 'model-status ok';
       statusEl.textContent = '✅ Working';
     } else {
